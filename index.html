@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Calculadora de Dosagem de Essência</title>
+  <style>
+    :root{
+      --bg:#f8fafc;
+      --card:#ffffff;
+      --muted:#64748b;
+      --text:#0f172a;
+      --accent:#e7addc;    /* base clara (será sobrescrita pela paleta abaixo) */
+      --accent-2:#c78edc;
+      --ok:#10b981;
+      --warn:#f59e0b;
+      --radius:18px;
+    }
+
+    /* base */
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background:linear-gradient(180deg, #f8fafc 0%, #ffffff 60%, #f8fafc 100%);
+      color:var(--text);
+      display:flex; align-items:center; justify-content:center;
+      padding:24px;
+    }
+    .hidden{ display:none !important; }
+    .wrap{width:min(880px, 100%);}
+    .card{
+      background:radial-gradient(1200px 300px at 50% -50%, rgba(231,173,220,.18), transparent 60%), var(--card);
+      border:1px solid rgba(2,6,23,.08);
+      border-radius:var(--radius);
+      padding:22px;
+      box-shadow:0 10px 30px rgba(2,6,23,.06);
+    }
+
+    /* layout */
+    .header{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:30px}
+    h1{font-size:1.6rem; margin:0}
+    .badge{font-size:.75rem; color:#fff; background:linear-gradient(90deg,var(--accent),var(--accent-2)); padding:6px 10px; border-radius:999px; font-weight:700}
+
+    .grid{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+    @media (max-width:750px){ .grid{grid-template-columns:1fr} }
+
+    .field{display:grid; gap:8px}
+    label{font-size:.9rem; color:var(--text); font-weight:700}
+    .field.full{ margin: 6px 0 12px; }
+
+    select,
+    input[type="number"],
+    input[type="text"]{
+      appearance:none;
+      background:#ffffff;
+      border:1px solid rgba(2,6,23,.08);
+      color:var(--text);
+      padding:11px 12px;
+      border-radius:12px;
+      outline:none;
+      font-size:1rem;
+    }
+    select:focus,input:focus{border-color:var(--accent)}
+    .row{display:flex; gap:12px; align-items:center}
+    .slider{display:grid; gap:8px}
+
+    /* label "Valor (ml)" sem espaços extra */
+    .field label .unit{
+      display:inline-flex; gap:0; margin-left:6px; white-space:nowrap;
+    }
+
+    /* slider nas cores do botão/tooltip */
+    input[type="range"]{
+      --slider-pct: 44%;
+      -webkit-appearance:none; appearance:none;
+      width:100%; height:10px; border-radius:999px; outline:none;
+      background:
+        linear-gradient(90deg,var(--accent),var(--accent-2)) 0/var(--slider-pct) 100% no-repeat,
+        rgba(2,6,23,.12);
+      border:1px solid rgba(2,6,23,.10);
+      margin-top:8px; /* afasta do título */
+    }
+    input[type="range"]::-webkit-slider-thumb{
+      -webkit-appearance:none; appearance:none;
+      width:20px; height:20px; border-radius:50%;
+      background:linear-gradient(90deg,var(--accent),var(--accent-2));
+      border:2px solid #fff; box-shadow:0 2px 6px rgba(2,6,23,.18);
+      cursor:pointer;
+    }
+    input[type="range"]::-moz-range-thumb{
+      width:20px; height:20px; border:none; border-radius:50%;
+      background:linear-gradient(90deg,var(--accent),var(--accent-2));
+      box-shadow:0 2px 6px rgba(2,6,23,.18);
+      cursor:pointer;
+    }
+    input[type="range"]::-moz-range-track{
+      height:10px; border-radius:999px; background:transparent; border:none;
+    }
+
+    .hint{font-size:.8rem; color:var(--muted)}
+
+    .results{margin-top:14px; display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    @media (max-width:750px){ .results{grid-template-columns:1fr} }
+
+    .tile{
+      background:#ffffff;
+      border:1px solid rgba(2,6,23,.08);
+      border-radius:16px;
+      padding:14px;
+    }
+
+    .k{font-size:.9rem; color:var(--text); margin-bottom:4px; font-weight:600}
+    .v{font-variant-numeric:tabular-nums; font-size:1.35rem; font-weight:700}
+    .sub{font-size:.82rem; color:var(--muted); margin-top:10px}
+
+    .actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:18px}
+    button{
+      cursor:pointer; border:0; border-radius:12px; padding:10px 14px;
+      background:linear-gradient(90deg,var(--accent),var(--accent-2));
+      color:#ffffff; font-weight:800;
+      text-shadow:0 1px 0 rgba(0,0,0,.12);
+      box-shadow:0 6px 16px rgba(199,142,220,.28);
+      transition:transform .06s ease, filter .2s ease;
+    }
+    button:hover{filter:brightness(.96)}
+    button:active{transform:translateY(1px)}
+    .ghost{background:transparent; color:var(--text); border:1px solid rgba(2,6,23,.12)}
+    .ok{background:linear-gradient(90deg, var(--accent), var(--accent-2))}
+
+    .hr{height:1px; background:rgba(2,6,23,.08); margin:14px 0}
+    .mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}
+    .note{margin-top:14px; font-size:.8rem; color:var(--muted)}
+
+    /* tooltips */
+    .info{
+      display:inline-flex; align-items:center; justify-content:center;
+      width:18px; height:18px; margin-left:8px; border-radius:50%;
+      background:linear-gradient(90deg,var(--accent),var(--accent-2)); color:#fff;
+      font-size:12px; font-weight:700; cursor:help; position:relative;
+      box-shadow:0 2px 8px rgba(2,6,23,.12);
+    }
+    .info::after{
+      content:attr(data-tip);
+      position:absolute; z-index:10; bottom:130%; left:50%; transform:translateX(-50%);
+      background:#0f172a; color:#fff; padding:8px 10px; border-radius:8px;
+      font-size:.75rem; line-height:1.25; width:max-content; max-width:260px;
+      box-shadow:0 10px 24px rgba(2,6,23,.25); opacity:0; pointer-events:none;
+      transition:opacity .15s ease, transform .15s ease;
+    }
+    .info::before{
+      content:""; position:absolute; bottom:122%; left:50%; transform:translateX(-50%);
+      border:6px solid transparent; border-top-color:#0f172a; opacity:0; transition:opacity .15s ease;
+    }
+    .info:hover::after, .info:focus::after, .info.show::after{opacity:1; transform:translateX(-50%) translateY(-2px)}
+    .info:hover::before, .info:focus::before, .info.show::before{opacity:1}
+
+    /* toggle On/Off */
+    .toggle{display:flex; align-items:center; gap:12px}
+    .toggle-input{ position:absolute; opacity:0; width:0; height:0; }
+    .switch{
+      --h:26px; position:relative; width:54px; height:var(--h);
+      background:rgba(2,6,23,.12); border-radius:999px;
+      border:1px solid rgba(2,6,23,.10); cursor:pointer;
+      transition:background .2s ease, border-color .2s ease;
+      display:inline-block;
+    }
+    .switch .knob{
+      position:absolute; top:2px; left:2px; width:calc(var(--h) - 4px); height:calc(var(--h) - 4px);
+      border-radius:50%; background:#fff; box-shadow:0 2px 6px rgba(2,6,23,.18);
+      transition:transform .2s ease;
+    }
+    .toggle-input:checked + .switch{
+      background:linear-gradient(90deg,var(--accent),var(--accent-2));
+      border-color:transparent;
+    }
+    .toggle-input:checked + .switch .knob{ transform:translateX(28px); }
+
+    /* mobile */
+    @media (max-width:750px){
+      h1{ font-size:1.25rem; }
+      select, input[type="number"], input[type="text"]{ font-size:16px; } /* evita zoom iOS */
+    }
+
+    /* ====== PALETA NOVA ====== */
+    :root{
+      --pink:#F283AF;      /* Tickle Me Pink */
+      --raspberry:#C43670; /* Raspberry Rose */
+      --blush:#FBD9E5;     /* Blush / Cherry Blossom */
+      --champagne:#FBF4EB; /* Champagne */
+      --sunset:#F3CC97;    /* Sunset */
+
+      --accent: var(--raspberry);
+      --accent-2: var(--pink);
+    }
+
+    /* fundo e cartão com leve glow */
+    body{
+      background:
+        radial-gradient(900px 250px at 30% -10%, rgba(251,217,229,.35), transparent 55%),
+        linear-gradient(180deg, var(--champagne) 0%, #fff 60%, var(--champagne) 100%);
+    }
+    .card{
+      background:
+        radial-gradient(1000px 260px at 50% -40%, rgba(242,131,175,.15), transparent 65%),
+        var(--card);
+      border-color: rgba(196,54,112,.16);
+      box-shadow: 0 10px 30px rgba(196,54,112,.06);
+    }
+
+    /* força os dois campos da .row a ficarem 50/50 */
+    .row > .field{ flex:1 1 0 !important; }
+    /* alinha as bases dos inputs */
+    .row{ align-items: flex-end; }
+    /* se ainda quebrar o rótulo, dá um mínimo confortável ao da esquerda */
+    @media (min-width: 900px){
+      .row > .field:first-child{ min-width: 260px; }
+    }
+    /* no mobile deixa empilhar */
+    @media (max-width: 750px){
+      .row{ flex-direction: column; }
+    }
+
+    /* controla o espaço entre o título e o track do slider */
+    .field.slider input[type="range"]{ margin-top: 6px; }  /* mexe aqui */
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="header">
+        <h1>Calculadora de Dosagem de Essência</h1>
+        <div class="badge">BETA</div>
+      </div>
+
+      <!-- Nome da Receita -->
+      <div class="field full">
+        <label for="recipeName"><strong>Nome da Receita</strong></label>
+        <input id="recipeName" type="text" placeholder="opcional — ex.: Vela Lavanda 180 ml" />
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label for="wax"><strong>Tipo de Cera</strong>
+            <span class="info" tabindex="0"
+              data-tip="Escolhe a base da tua vela (soja, parafina, abelha, colza, coco ou mistura). A faixa de dosagem e a densidade variam com a cera.">?</span>
+          </label>
+          <select id="wax">
+            <option>Soja</option>
+            <option>Parafina</option>
+            <option>Abelha</option>
+            <option>Colza</option>
+            <option>Coco</option>
+            <option>Mistura</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="ctype"><strong>Tipo de Vela</strong>
+            <span class="info" tabindex="0"
+              data-tip="Molde ou recipiente. Recipientes com tampa reduzem ligeiramente a necessidade de essência; sem tampa aumentam um pouco.">?</span>
+          </label>
+          <select id="ctype">
+            <option>Molde</option>
+            <option>Recipiente sem tampa</option>
+            <option>Recipiente com tampa</option>
+          </select>
+        </div>
+
+        <div class="field slider">
+          <label for="intensity"><strong>Intensidade do Aroma</strong>
+            <span class="info" tabindex="0"
+              data-tip="Arrasta do menos intenso para o mais intenso. O valor mapeia dentro da faixa segura para a tua combinação.">?</span>
+          </label>
+          <input id="intensity" type="range" min="1" max="10" step="1" value="5" />
+          <div class="hint">Ajusta a carga aromática dentro da faixa segura.</div>
+        </div>
+
+        <div class="row">
+          <div class="field" style="flex:1">
+            <label for="unit"><strong>Unidade da Entrada</strong>
+              <span class="info" tabindex="0"
+                data-tip="Escolhe se vais inserir volume (ml) ou massa (g) por vela. Convertemos ml→g usando a densidade da cera.">?</span>
+            </label>
+            <select id="unit">
+              <option>ml</option>
+              <option>g</option>
+            </select>
+          </div>
+
+          <div class="field" style="flex:2">
+            <label for="value">
+              <strong>Valor</strong><span class="unit">(<span id="unitLabel">ml</span>)</span>
+              <span class="info" tabindex="0"
+                data-tip="Indica o volume em ml ou a massa em g por vela (sem o peso do copo).">?</span>
+            </label>
+            <input id="value" type="number" min="0" step="0.1" placeholder="ex.: 180" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label><strong>Queres calcular quantidades para lotes?</strong>
+            <span class="info" tabindex="0"
+              data-tip="Ativa para ver e calcular as quantidades totais (cera e essência) para um lote com várias velas.">?</span>
+          </label>
+          <div class="toggle">
+            <input id="lotToggle" class="toggle-input" type="checkbox" />
+            <label class="switch" for="lotToggle" aria-label="Ativar cálculo de lote">
+              <span class="knob"></span>
+            </label>
+          </div>
+        </div>
+
+        <div id="lotFields" class="field hidden">
+          <label for="qty"><strong>Quantidade de Velas</strong>
+            <span class="info" tabindex="0"
+              data-tip="Número total de velas que pretendes produzir neste lote.">?</span>
+          </label>
+          <input id="qty" type="number" min="1" step="1" value="1" />
+        </div>
+      </div>
+
+      <div class="hr"></div>
+
+      <div class="grid">
+        <div class="tile">
+          <div class="k">
+            <strong>Dosagem Recomendada</strong>
+            <span class="info" tabindex="0"
+              data-tip="Percentual de essência recomendado com base no tipo de cera, tipo de vela e intensidade. Arredondado em passos de 0,5 p.p.">?</span>
+          </div>
+          <div class="v"><span id="pct">—</span>%</div>
+          <div class="sub">Faixa para esta combinação: <span id="range">—</span></div>
+        </div>
+
+        <div class="tile">
+          <div class="k">
+            <strong>Densidade Considerada</strong>
+            <span class="info" tabindex="0"
+              data-tip="Densidade da cera (g/ml) usada para converter volume (ml) em massa (g).">?</span>
+          </div>
+          <div class="v"><span id="dens">—</span> g/ml</div>
+          <div class="sub">Apenas usada quando a unidade é <b>ml</b>.</div>
+        </div>
+      </div>
+
+      <div class="results">
+        <div class="tile">
+          <div class="k">
+            <strong>Cera Necessária</strong>
+            <span class="info" tabindex="0"
+              data-tip="Massa de cera por vela após converter a unidade escolhida.">?</span>
+          </div>
+          <div class="v"><span id="wax_g">—</span> g</div>
+        </div>
+
+        <div class="tile">
+          <div class="k">
+            <strong>Essência a Adicionar</strong>
+            <span class="info" tabindex="0"
+              data-tip="Quantidade de essência por vela, a partir da dosagem recomendada.">?</span>
+          </div>
+          <div class="v"><span id="frag_g">—</span> g</div>
+        </div>
+
+        <div class="tile">
+          <div class="k">
+            <strong>Total da Mistura</strong>
+            <span class="info" tabindex="0"
+              data-tip="Soma de cera + essência por vela.">?</span>
+          </div>
+          <div class="v"><span id="total_g">—</span> g</div>
+        </div>
+      </div>
+
+      <div id="lotResults" class="results lot hidden">
+        <div class="tile">
+          <div class="k"><strong>Cera Total do Lote</strong>
+            <span class="info" tabindex="0"
+              data-tip="Cera necessária para todas as velas (por vela × quantidade).">?</span>
+          </div>
+          <div class="v"><span id="wax_g_total">—</span> g</div>
+        </div>
+
+        <div class="tile">
+          <div class="k"><strong>Essência Total do Lote</strong>
+            <span class="info" tabindex="0"
+              data-tip="Essência total considerando a quantidade de velas.">?</span>
+          </div>
+          <div class="v"><span id="frag_g_total">—</span> g</div>
+        </div>
+
+        <div class="tile">
+          <div class="k"><strong>Total da Mistura (Lote)</strong>
+            <span class="info" tabindex="0"
+              data-tip="Cera + essência para o lote completo.">?</span>
+          </div>
+          <div class="v"><span id="total_g_total">—</span> g</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="copy" class="ok" aria-label="Copiar receita">Copiar receita</button>
+        <button id="reset" class="ghost" type="button">Limpar</button>
+      </div>
+
+      <p class="note">
+        Nota: Isto são apenas valores de referência baseados em boas práticas para velas. Faz sempre os teus testes de
+        compatibilidade, cura e segurança para o teu próprio blend e tipo de vela. Não te esqueças de guardar esta receita!
+      </p>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const ranges = {
+        'Soja': { 'Molde': [4, 8], 'Recipiente': [6, 10] },
+        'Parafina': { 'Molde': [3, 8], 'Recipiente': [5, 10] },
+        'Abelha': { 'Molde': [0.5, 2], 'Recipiente': [1, 3] },
+        'Colza': { 'Molde': [4, 8], 'Recipiente': [6, 10] },
+        'Coco': { 'Molde': [6, 10], 'Recipiente': [8, 12] },
+        'Mistura': { 'Molde': [5, 9], 'Recipiente': [6, 10] }
+      };
+
+      // Densidade base 0,86 com ajustes mínimos por cera (duas casas decimais)
+      const dens = { Soja: 0.88, Parafina: 0.88, Abelha: 0.94, Colza: 0.89, Coco: 0.87, Mistura: 0.88 };
+
+      const $ = sel => document.querySelector(sel);
+
+      const waxEl = $('#wax');
+      const ctypeEl = $('#ctype');
+      const intensityEl = $('#intensity');
+      const unitEl = $('#unit');
+      const unitLabel = $('#unitLabel');
+      const valEl = $('#value');
+
+      const lotToggleEl = $('#lotToggle');
+      const lotFields = $('#lotFields');
+      const lotResults = $('#lotResults');
+      const qtyEl = $('#qty');
+
+      const nameEl = $('#recipeName');
+
+      const pctEl = $('#pct');
+      const rangeEl = $('#range');
+      const densEl = $('#dens');
+
+      const waxgEl = $('#wax_g');
+      const fraggEl = $('#frag_g');
+      const totalgEl = $('#total_g');
+
+      const waxgTotalEl = $('#wax_g_total');
+      const fraggTotalEl = $('#frag_g_total');
+      const totalgTotalEl = $('#total_g_total');
+
+      const copyBtn = $('#copy');
+      const resetBtn = $('#reset');
+
+      function fmt(n, d = 2) {
+        if (Number.isNaN(n) || !Number.isFinite(n)) return '—';
+        const opts = { minimumFractionDigits: (n % 1 ? 1 : 0), maximumFractionDigits: d };
+        return n.toLocaleString('pt-PT', opts);
+      }
+
+      function getRangeAndDensity() {
+        const wax = waxEl.value;
+        const ct = ctypeEl.value;
+        const key = ct.startsWith('Molde') ? 'Molde' : 'Recipiente';
+        const [min, max] = ranges[wax][key];
+        const density = dens[wax];
+        const lidAdj = ct === 'Recipiente com tampa' ? -0.5 : (ct === 'Recipiente sem tampa' ? +0.5 : 0);
+        return { min, max, density, lidAdj };
+      }
+
+      function updateSliderFill() {
+        const min = Number(intensityEl.min) || 1;
+        const max = Number(intensityEl.max) || 10;
+        const val = Number(intensityEl.value);
+        const pct = ((val - min) / (max - min)) * 100;
+        intensityEl.style.setProperty('--slider-pct', pct + '%');
+      }
+
+      function compute() {
+        updateSliderFill();
+
+        const { min, max, density, lidAdj } = getRangeAndDensity();
+        rangeEl.textContent = `${min}–${max}%`;
+        densEl.textContent = density.toFixed(2);
+
+        const inten = Number(intensityEl.value);
+        const raw = min + ((inten - 1) / 9) * (max - min) + lidAdj;
+        const pct = Math.round(raw * 2) / 2; // passos de 0,5 p.p.
+        pctEl.textContent = fmt(pct, 1);
+
+        const unit = unitEl.value;
+        unitLabel.textContent = unit;
+        const val = Number(valEl.value);
+
+        // "Valor" é o TOTAL por vela; se ml, converte pela densidade ajustada
+        let total_g = NaN;
+        if (!Number.isNaN(val) && val >= 0) {
+          total_g = unit === 'ml' ? val * density : val;
+        }
+
+        // Percentagem sobre a CERA (fragrance load)
+        const p = pct / 100;
+        const wax_g = Number.isFinite(total_g) ? (total_g / (1 + p)) : NaN;
+        const frag_g = Number.isFinite(total_g) ? (total_g - wax_g) : NaN;
+
+        // Exibir por vela
+        waxgEl.textContent = fmt(wax_g);
+        fraggEl.textContent = fmt(frag_g);
+        totalgEl.textContent = fmt(total_g);
+
+        // Totais do lote (se ativo)
+        const qty = Math.max(1, parseInt(qtyEl?.value) || 1);
+        waxgTotalEl.textContent = fmt(wax_g * qty);
+        fraggTotalEl.textContent = fmt(frag_g * qty);
+        totalgTotalEl.textContent = fmt(total_g * qty);
+
+        copyBtn.disabled = !(Number.isFinite(total_g));
+      }
+
+      function copyRecipe() {
+        const wax = waxEl.value;
+        const ct = ctypeEl.value;
+        const inten = intensityEl.value;
+        const unit = unitEl.value;
+        const val = valEl.value;
+        const rangeTxt = rangeEl.textContent;
+        const pct = pctEl.textContent;
+        const wax_g = waxgEl.textContent;
+        const frag_g = fraggEl.textContent;
+        const total_g = totalgEl.textContent;
+
+        const recipeName = nameEl ? nameEl.value.trim() : "";
+
+        let text = "";
+        if (recipeName) text += `Nome da receita: ${recipeName}\n\n`;
+
+        text += `Receita de vela
+
+Tipo de cera: ${wax}
+Tipo de vela: ${ct}
+Intensidade: ${inten} / 10
+Entrada: ${val} ${unit}
+
+— Resultado por vela —
+Dosagem recomendada: ${pct}%
+Cera necessária: ${wax_g} g
+Essência a adicionar: ${frag_g} g
+Total da mistura: ${total_g} g
+`;
+
+        if (lotToggleEl && lotToggleEl.checked) {
+          const qty = Math.max(1, parseInt(qtyEl.value) || 1);
+          const wax_gt = waxgTotalEl.textContent;
+          const frag_gt = fraggTotalEl.textContent;
+          const total_gt = totalgTotalEl.textContent;
+          text += `
+— Totais do lote —
+Quantidade: ${qty} ${qty === 1 ? 'vela' : 'velas'}
+Cera total: ${wax_gt} g
+Essência total: ${frag_gt} g
+Total da mistura (lote): ${total_gt} g
+`;
+        }
+
+        const density = densEl.textContent;
+        text += `\nDensidade considerada: ${density} g/ml\nFaixa de referência: ${rangeTxt}`;
+
+        navigator.clipboard?.writeText(text).then(() => {
+          copyBtn.textContent = 'Copiado!';
+          setTimeout(() => (copyBtn.textContent = 'Copiar receita'), 1200);
+        }).catch(() => {
+          alert('Não foi possível copiar automaticamente. Seleciona e copia manualmente.');
+        });
+      }
+
+      // eventos
+      [waxEl, ctypeEl, intensityEl, unitEl, valEl].forEach(el => el.addEventListener('input', compute));
+      qtyEl?.addEventListener('input', compute);
+      lotToggleEl?.addEventListener('change', () => {
+        const on = lotToggleEl.checked;
+        lotFields.classList.toggle('hidden', !on);
+        lotResults.classList.toggle('hidden', !on);
+        compute();
+      });
+
+      copyBtn.addEventListener('click', copyRecipe);
+      resetBtn.addEventListener('click', () => {
+        intensityEl.value = 5;
+        valEl.value = '';
+        qtyEl && (qtyEl.value = 1);
+        if (lotToggleEl) {
+          lotToggleEl.checked = false;
+          lotFields.classList.add('hidden');
+          lotResults.classList.add('hidden');
+        }
+        compute();
+      });
+
+      // tooltips
+      document.querySelectorAll('.info').forEach(el => {
+        el.addEventListener('click', (e) => { e.stopPropagation(); el.classList.toggle('show'); });
+      });
+      document.addEventListener('click', () =>
+        document.querySelectorAll('.info.show').forEach(i => i.classList.remove('show'))
+      );
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') document.querySelectorAll('.info.show').forEach(i => i.classList.remove('show'));
+      });
+
+      // init
+      compute();
+    })();
+  </script>
+</body>
+</html>
